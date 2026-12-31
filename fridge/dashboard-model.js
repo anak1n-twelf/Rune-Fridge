@@ -22,7 +22,7 @@ D.MAX_SAVED = 100000;
 D.SIZES = { small: [3, 3], wide: [6, 3], tall: [3, 6], large: [6, 6], full: [12, 6], fullTall: [12, 10] };
 const DEFAULT_SIZE = { number: [3, 3], stats: [6, 3], chart: [6, 6], table: [6, 6], list: [4, 6], text: [6, 6], progress: [4, 4], gauge: [3, 4], status: [4, 5],
   timeline: [4, 7], calendar: [7, 8], heatmap: [8, 5], board: [12, 7], todo: [4, 6], countdown: [4, 3], callout: [6, 3], funnel: [5, 6], ranking: [4, 6],
-  links: [4, 5], buttons: [4, 3], betterui: [6, 8], app: [6, 8] };
+  links: [4, 5], buttons: [4, 3], image: [4, 6], betterui: [6, 8], app: [6, 8] };
 D.TYPES = Object.keys(DEFAULT_SIZE);
 /** How each type's data looks, for the bots. The skill (dashboard-skill.js) says when to use which. */
 D.FORMATS = {
@@ -46,6 +46,7 @@ D.FORMATS = {
   ranking: "{items: [{label, value, delta?, note?}], unit?}, best first",
   links: "{items: [{title, url, note?}]}",
   buttons: "{items: [{label, ask}]}; a press sends you ask as a message",
+  image: "{file, fit?: contain|cover}: file is the whole path of a picture on this computer; the card keeps a copy. The title is its caption. From the web, download it first",
   betterui: "{program}: a BetterUI program (its syntax is in the betterui skill) for what the others cannot show; no title inside, no text fields, no videos",
   app: "{html, values?, hosts?}: a page you program, for anything the others cannot do. html: a whole page in one text, with its CSS and JavaScript inside; it reads card.values. values: any JSON, sent alone to update it. hosts: names it reads from over https, which the user must allow",
 };
@@ -59,6 +60,8 @@ D.EDITS = {
   heatmap: "days (only with from): add takes numbers",
   number: "add takes [new value]: the old one goes to the trend",
 };
+/** The copy of a picture, in the plugin's folder: dashboard-pictures.js makes it before the card is written. */
+D.PICTURE = /^p[a-z0-9]{8,40}\.img$/;
 D.CHARTS = ["bar", "column", "line", "area", "donut"];
 
 const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
@@ -448,6 +451,15 @@ const DATA = {
     return { label: text(item.label, path + ".label", 40), ask: text(item.ask, path + ".ask", 500) };
   }),
 
+  image(data, old) {
+    only(data, "data", ["file", "fit"]);
+    const file = data.file ?? old?.file;
+    if (typeof file !== "string" || !D.PICTURE.test(file)) {
+      bad("data.file", "must be the whole path of a picture on this computer.");
+    }
+    return given({ file, fit: data.fit === undefined ? old?.fit : oneOf(data.fit, "data.fit", ["contain", "cover"]) });
+  },
+
   betterui(data) {
     only(data, "data", ["program"]);
     // Models paste it as it goes in a reply, inside its comment.
@@ -828,6 +840,7 @@ D.write = (doc, sent, caller, now) => {
     // The user's: what the page keeps, and the hosts it may read from.
     saved: type === "app" && old?.type === type ? old.saved : undefined,
     allowed: type === "app" && old?.type === type ? old.allowed : undefined,
+    note: old?.note, // where the user left it, if they peeled it off the grid
     created: old?.created ?? now,
     updated: args.data === undefined && old !== undefined ? old.updated : now,
   });

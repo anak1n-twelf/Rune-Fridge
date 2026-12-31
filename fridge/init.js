@@ -130,7 +130,7 @@ module.exports = plugin.defineWindow((ctx) => {
     let waiting = false;
     const tell = () => {
       waiting = false;
-      const now = JSON.stringify([Object.values(board.kept).map((value) => value.Version()), states(), i18n.Locale()?.id]);
+      const now = JSON.stringify([board.pictures.lent(), Object.values(board.kept).map((value) => value.Version()), states(), i18n.Locale()?.id]);
       if (now === said || disposed) {
         return;
       }
@@ -142,6 +142,8 @@ module.exports = plugin.defineWindow((ctx) => {
         write,
         run: (id) => { task.spawn(() => board.code.run(id)); },
         review: (id) => { board.review(id); },
+        picture: (name) => (M.PICTURE.test(String(name)) ? board.pictures.lend(name) : "failed"),
+        addPicture: (how, tab) => { task.spawn(() => board.addPicture(how === "file" ? "file" : "paste", String(tab ?? ""))); },
       });
     };
     const soon = () => {

@@ -12,7 +12,8 @@ ordenas en tableros.
   `fridge_write`. La guía completa solo se lee al hacer un tablero, así que los chats que no usan Fridge no la pagan.
 - **Varios tableros.** Crea uno con **+**, o deja que el chat lo cree al nombrarlo. Cámbiales el nombre, muévelos, deja uno
   solo para el proyecto en el que estás o quítalo de la barra lateral.
-- **21 tipos de tarjeta:** cifras, gráficos, tablas, tareas, calendarios, tableros con columnas, cronologías, medidores y
+- **Notas:** cualquier tarjeta puede verse como una nota de papel. Con el pin puesto se queda fija, como las demás; sin él la dejas en cualquier sitio de la página.
+- **22 tipos de tarjeta:** imágenes, cifras, gráficos, tablas, tareas, calendarios, tableros con columnas, cronologías, medidores y
   más. Con el plugin BetterUI, también sus componentes. Para lo demás, el chat programa una página pequeña (`app`).
 - **Tarjetas que se actualizan solas.** El chat escribe el código, tú lo lees y lo permites una vez, y se ejecuta sin modelo
   mientras OpenCode está abierto. Necesita Node.js 25 o más nuevo, solo para estas tarjetas.

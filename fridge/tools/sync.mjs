@@ -27,7 +27,7 @@ function put(name, text) {
   }
 }
 
-export const FILES = [...readdirSync(bots).filter((name) => /^dashboard(-\w+)?\.js$/.test(name)), "fields.js", "wallclock.js", "icons/grip.svg", "icons/dashboard.svg", "icons/fridge.svg", "test/dashboard-model.test.js"];
+export const FILES = [...readdirSync(bots).filter((name) => /^dashboard(-\w+)?\.js$/.test(name)), "fields.js", "wallclock.js", "icons/grip.svg", "icons/dashboard.svg", "icons/fridge.svg", "icons/pin.svg", "icons/pin-filled.svg", "test/dashboard-model.test.js"];
 FILES.forEach((name) => put(name, read(path.join(bots, name))));
 for (const lang of ["en", "es"]) {
   const own = JSON.parse(read(path.join(root, "tools/words", lang + ".json")));

@@ -5,8 +5,10 @@
 First version: the boards of the Bots plugin, on their own, for any chat.
 
 - Any chat reads and fills your boards with two tools, `fridge_read` and `fridge_write`. The guide is read only when needed.
-- 21 kinds of card, and the components of BetterUI when it is on.
+- 22 kinds of card, and the components of BetterUI when it is on.
 - Several boards, listed in the sidebar, with a menu to make one, bring everything up to date, open the page full or hide it.
 - Cards that update themselves with code you read and allow once, shut in by Node.js. Free cards that are a page of their own.
 - One Fridge with the Bots plugin: yours and each bot's, side by side.
+- **Notes.** Any card can have the look of a paper note, from its menu. With its pin in it is on the grid and stays put; take the pin out and leave it anywhere, turned as you like.
+- **Pictures.** Paste one, choose a file, or give a chat its path. The card keeps a copy.
 - English and Spanish.

@@ -22,6 +22,7 @@ const USE = {
   list: "short points or news the user only reads",
   text: "an explanation or summary in Markdown",
   callout: "the one thing to know today: a warning, an insight, a quote",
+  image: "a picture or a screenshot from this computer",
   links: "places the user goes to often",
   buttons: "requests the user repeats to you",
   app: "anything else: a tool, a game, a simulator, a map, a live clock, a chart of a kind not listed. You program it (see Free cards)",

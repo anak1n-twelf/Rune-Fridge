@@ -1,6 +1,6 @@
 // The dashboard's charts, drawn by the app itself: boxes for the bars, ui.canvas for lines and rings, ui.text for every
 // word. No pictures: a plugin has 32 live ones and the bots' faces need them.
-const ui = require("@opencode/ui");
+const { ui } = require("./dashboard-paper");
 const Model = require("./dashboard-model");
 
 // Eight hues in an order whose neighbours stay apart for colour-blind readers, stepped for each surface.

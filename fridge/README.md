@@ -11,7 +11,8 @@ this month's sales on my fridge"* and the card is there. You move it, resize it 
   read only when a board is being made, so chats that never use Fridge do not pay for it.
 - **Several boards.** Make one with **+**, or let the chat make it by naming it. Rename them, move them, keep one only for
   the project you are in, or take it off the sidebar.
-- **21 kinds of card:** numbers, charts, tables, to-dos, calendars, boards with columns, timelines, gauges and more. With the
+- **Notes:** any card can have the look of a paper note. With its pin in it stays put, like the rest; without it you leave it anywhere on the page.
+- **22 kinds of card:** pictures, numbers, charts, tables, to-dos, calendars, boards with columns, timelines, gauges and more. With the
   BetterUI plugin, its components too. For anything else the chat programs a small page (`app`).
 - **Cards that update themselves.** The chat writes the code, you read it and allow it once, and it runs without a model
   while OpenCode is open. Needs Node.js 25 or newer, only for these cards.

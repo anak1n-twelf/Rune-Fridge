@@ -9,6 +9,7 @@ const Skill = require("./dashboard-skill");
 const createApps = require("./dashboard-apps");
 const createCode = require("./dashboard-code");
 const createDialogs = require("./dashboard-dialogs");
+const Pictures = require("./dashboard-pictures");
 
 const PANEL = "dashboard";
 const CARDS = "betterui.cards"; // the contract BetterUI provides (gptui/cards.js)
@@ -534,7 +535,42 @@ module.exports = function createDashboard(host) {
     open: (url) => service("Links")?.Open({ href: url }),
   });
 
+  const pictures = Pictures.create({ ctx, log: host.deps.log, changed, disposed: host.disposed, lent: host.lent?.picture });
+
+  /** A picture from the clipboard ("paste") or from a file the user picks, on a card of its own. */
+  async function addPicture(how, tab) {
+    if (host.lent !== undefined) {
+      host.lent.addPicture(how, tab);
+      return;
+    }
+    let path = "";
+    if (how === "file") {
+      const picked = await service("Workspace")?.PickFileAsync({ title: t("dashboard.picture.file"), extensions: Pictures.KINDS });
+      if (picked == null || picked.length === 0) {
+        return;
+      }
+      path = String(picked[0]);
+    }
+    try {
+      const file = await pictures.take(path);
+      const title = path === "" ? t("dashboard.picture") : path.split(/[\\/]/).pop().replace(/\.[^.]+$/, "").slice(0, 80);
+      const now = doc();
+      const [next, card] = M.write(now, { type: "image", title, data: { file } }, { main: true, bots: [] }, Date.now());
+      save(M.patch(next, card.id, { tab: now.tabs.some((item) => item.id === tab) ? tab : "" }));
+    } catch (error) {
+      const said = String(error?.message ?? error);
+      host.fail(said === "NOTHING" ? t("dashboard.picture.none") : t("dashboard.picture.failed", { error: said }));
+    }
+  }
+  if (host.lent === undefined) {
+    task.delay(8, () => {
+      const used = () => new Set([...doc().cards, ...past().map((item) => item.card)].filter((card) => card.type === "image").map((card) => card.data.file));
+      pictures.tidy(used).catch((error) => host.deps.log("pictures: " + String(error)));
+    });
+  }
+
   const pageDeps = {
+    pictures, addPicture,
     apps, fix, code, fixCode, every, review: host.lent?.review ?? dialogs.review, showHistory: dialogs.showHistory,
     history: (id) => historyAll()[id] ?? {},
     big: (id) => open(getBots()[id]),
@@ -730,7 +766,7 @@ module.exports = function createDashboard(host) {
             throw new Error('No card "' + String(args.id) + '". Cards: ' + (now.cards.map((item) => item.id).join(", ") || "none") + ".");
           }
           reads.set(reader(me) + ":" + card.id, Date.now());
-          return JSON.stringify({ ...card, updated: new Date(card.updated).toISOString(), created: undefined, touched: undefined, approved: undefined, refused: undefined,
+          return JSON.stringify({ ...card, updated: new Date(card.updated).toISOString(), created: undefined, touched: undefined, note: undefined, approved: undefined, refused: undefined,
             update: card.update === undefined ? undefined : { ...card.update, every: card.update.every === undefined ? undefined : String(card.update.every) + "m", state: code.say(card) },
             history: historyAll()[card.id], format: M.FORMATS[card.type], fresh: card.fresh === undefined ? undefined : String(card.fresh) + "m", stale: M.stale(card, Date.now()) || undefined, errors: card.type === "app" ? apps.errors(card.id) : undefined });
         }
@@ -801,6 +837,21 @@ module.exports = function createDashboard(host) {
             throw new Error(other);
           }
         }
+        // The copies of the pictures are made first.
+        const lost = new Map();
+        for (const raw of list(cards)) {
+          const sent = sentJson(raw);
+          const data = sentJson(sent?.data);
+          const type = sent?.type ?? doc().cards.find((item) => item.id === sent?.id)?.type;
+          if (type === "image" && typeof data?.file === "string" && !M.PICTURE.test(data.file)) {
+            try {
+              data.file = await pictures.take(data.file.trim());
+              sent.data = data;
+            } catch (error) {
+              lost.set(raw, "data.file: " + String(error?.message ?? error) + ".");
+            }
+          }
+        }
         // Nothing below waits, so two bots writing at once cannot lose each other's cards.
         let next = doc();
         const done = [];
@@ -831,6 +882,9 @@ module.exports = function createDashboard(host) {
           }
           const was = next.cards.find((item) => item.id === sent?.id);
           try {
+            if (lost.has(raw)) {
+              throw new M.Bad(lost.get(raw));
+            }
             const [after, card, notes] = M.write(next, sent, me, Date.now());
             const broken = card.type === "betterui" ? provider()?.check(card.data.program) : undefined;
             if (typeof broken === "string" && broken !== "") {
@@ -951,6 +1005,6 @@ module.exports = function createDashboard(host) {
       return open({ id: createView.MINE });
     },
     // For the tests.
-    apps, ask, replay, caller, code,
+    apps, ask, replay, caller, code, pictures, addPicture,
   };
 };

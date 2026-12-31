@@ -1,10 +1,17 @@
 // The dashboard's page: tabs on top and the grid of cards, which the user drags, resizes and sorts into tabs.
 // What a card may hold and where it goes is dashboard-model.js; saving and the bots' tools are dashboard.js.
-const ui = require("@opencode/ui");
+const Paper = require("./dashboard-paper");
+const Note = require("./dashboard-note");
 const Fields = require("./fields");
 const M = require("./dashboard-model");
 const Charts = require("./dashboard-charts");
 const createCards = require("./dashboard-cards");
+
+/** The mark in the corner that turns a note: a bend with an arrow at each end. */
+const TURN = [[[6, 6], [6.8, 10], [9, 13], [12, 15.2], [16, 16]], [[3.6, 8.6], [6, 6], [8.6, 8.2]], [[13.4, 13.6], [16, 16], [13.6, 18.6]]]
+  .map((points) => ({ kind: "polyline", points, color: "text-weaker", width: 1.5, cap: "round", join: "round" }));
+
+const { ui } = Paper; // in the theme's colours, or in ink on a sheet of paper
 
 const HOME = "~"; // the first page's id in ui.tabs, which takes no empty one; "" in the document. No tab the user names can get it
 const PAGE = 14;
@@ -43,9 +50,14 @@ module.exports = function createView(deps, own = false) {
   const frame = deps.frame; // { full }: the width the page had when it was made full, or null
   let visiting = ""; // a tab of another project the user asked to see
 
+  const isDark = () => !Paper.on() && deps.isDark(); // paper is light whatever the theme is
+  const laid = (cards) => cards.filter((card) => !Note.free(card)); // on the grid; the rest are loose notes, over it
+  const cover = (card) => (card.data.fit ?? (Note.is(card) ? "cover" : "contain")) === "cover";
+
   const redraw = () => deps.changed.Fire();
   const plain = deps.number;
   const seen = (card) => who === "" || deps.botOf(card)?.id === who;
+  const onGrid = (card) => seen(card) && !Note.free(card);
   const cardsOf = (doc, id) => doc.cards.filter((card) => card.tab === id && seen(card));
   /** On a bot's page, the tabs where it has cards and the ones nobody uses yet. */
   const tabsOf = (doc) => {
@@ -89,7 +101,7 @@ module.exports = function createView(deps, own = false) {
       return ui.col({ key: "body", w, h, gap: 4 }, [
         amount(data, h >= 150 ? 34 : 28),
         ...(under.length > 0 ? [ui.row({ key: "under", w: "full", gap: 7, align: "center" }, under)] : []),
-        ...(trend !== undefined && room >= 18 ? [ui.spacer({ key: "s" }), Charts.spark(trend, w, Math.min(room - 4, 90), Charts.hues(deps.isDark())[0])] : []),
+        ...(trend !== undefined && room >= 18 ? [ui.spacer({ key: "s" }), Charts.spark(trend, w, Math.min(room - 4, 90), Charts.hues(isDark())[0])] : []),
       ]);
     },
 
@@ -101,12 +113,12 @@ module.exports = function createView(deps, own = false) {
         amount(item, cell >= 150 ? 30 : 24),
         ui.text(item.label, { key: "label", size: 12, color: "text-weak", noWrap: true, truncate: true, help: item.label }),
         ...(change(item, "delta") === null ? [] : [ui.row({ key: "under" }, [change(item, "delta")])]),
-        ...(item.trend !== undefined && h >= 120 ? [Charts.spark(item.trend, Math.floor(cell), 32, Charts.hues(deps.isDark())[0])] : []),
+        ...(item.trend !== undefined && h >= 120 ? [Charts.spark(item.trend, Math.floor(cell), 32, Charts.hues(isDark())[0])] : []),
       ])));
     },
 
     chart: (card, w, h) => Charts.draw(card.data, w, h, {
-      dark: deps.isDark(), say: say(card.data.unit), short: (value) => {
+      dark: isDark(), say: say(card.data.unit), short: (value) => {
         const [size, unit] = M.compact(value);
         return plain(size) + unit;
       }, other: t("dashboard.other"),
@@ -146,10 +158,10 @@ module.exports = function createView(deps, own = false) {
       ])));
     },
 
-    text: (card, w, h) => ui.box({ key: "body", w, h, scrollY: true }, [ui.markdown({ key: "md", source: card.data.markdown, size: 13, w: "full" })]),
+    text: (card, w, h) => ui.box({ key: "body", w, h, scrollY: true }, [ui.markdown({ key: "md", source: card.data.markdown, size: 13, w: "full", ...(Paper.on() ? { open: deps.open } : {}) })]),
 
     progress(card, w, h) {
-      const hue = Charts.hues(deps.isDark())[0];
+      const hue = Charts.hues(isDark())[0];
       return ui.col({ key: "body", w, h, gap: 12, scrollY: true }, card.data.items.map((item, i) => ui.col({ key: "i" + String(i), w: "full", gap: 5 }, [
         ui.row({ key: "top", w: "full", gap: 8, align: "center" }, [
           ui.text(item.label, { key: "label", size: 12, color: "text-base", grow: 1, minW: 0, noWrap: true, truncate: true }),
@@ -165,6 +177,14 @@ module.exports = function createView(deps, own = false) {
         ui.text(t(deps.betterui.on() ? "dashboard.betterui.failed" : "dashboard.betterui.off"), { key: "t", size: 12, color: "text-weak", wrap: true, textAlign: "center" }),
       ])]);
     },
+  };
+
+  BODY.image = (card, w, h) => {
+    const picture = deps.pictures.get(card.data.file);
+    return picture.status === "ready"
+      ? ui.image({ key: "picture", image: picture.id, w, h, fit: cover(card) ? "cover" : "contain", radius: Paper.on() ? 1 : 6, preview: true, label: card.title })
+      : ui.col({ key: "body", w, h, center: true, fill: Paper.on() ? "surface-2" : undefined }, [picture.status === "failed" ? ui.text(t("dashboard.picture.lost"), { key: "t", size: 12, color: "text-weak", wrap: true, textAlign: "center" })
+        : ui.box({ key: "turn", w: 16, h: 16, loop: "spin:1.4" }, [ui.icon("refresh", { key: "i", size: 16, color: "text-weaker" })])]);
   };
 
   BODY.app = (card, w, h) => {
@@ -188,7 +208,7 @@ module.exports = function createView(deps, own = false) {
     ].filter((node) => node !== null));
   };
 
-  Object.assign(BODY, createCards({ t, isDark: deps.isDark, edit: (change) => commit(change), open: deps.open, press: deps.press, pressed: deps.justPressed, pick,
+  Object.assign(BODY, createCards({ t, isDark, edit: (change) => commit(change), open: deps.open, press: deps.press, pressed: deps.justPressed, pick,
     lifted: (id) => (lifted?.id === id ? lifted : null),
     lift: (what) => {
       lifted = what;
@@ -257,11 +277,22 @@ module.exports = function createView(deps, own = false) {
     deps.edit((doc) => change(doc));
   }
 
+  /** Out with the pin: the note is loose where it was, and the user takes it from there. */
+  const loosen = (doc, id) => (grid.at[id] === undefined ? doc : Note.put(doc, id, grid.at[id], grid.cols, frame.width));
+
+  /** In with the pin: it takes the place on the grid nearest to where it lies, and stays there. */
+  function pin(doc, id) {
+    const at = grid.at[id];
+    const next = Note.change(doc, id, { free: undefined });
+    const index = at === undefined ? null : M.indexAt(laid(cardsOf(next, tab)), id, at.left / (grid.cell + M.GAP), at.top / (M.ROW + M.GAP), grid.cols);
+    return index === null ? next : M.patch({ ...next, cards: M.place(next.cards, id, index, onGrid) }, id, { arranged: true });
+  }
+
   function drag(id, mode, event) {
     const at = grid.at[id];
     if (event.phase === "down") {
       if (at !== undefined) {
-        held = { id, mode, ox: at.left, oy: at.top, left: at.left, top: at.top, w: at.width, h: at.height, ow: at.width, oh: at.height, index: null, spanW: at.w, spanH: at.h, moved: false };
+        held = { id, mode, ox: at.left, oy: at.top, left: at.left, top: at.top, w: at.width, h: at.height, ow: at.width, oh: at.height, index: null, turn: Note.turn(deps.doc().cards.find((card) => card.id === id) ?? { id, w: 4 }), sway: 0, x: 0, spanW: at.w, spanH: at.h, moved: false };
       }
       return;
     }
@@ -270,9 +301,13 @@ module.exports = function createView(deps, own = false) {
     }
     const dx = event.dx ?? 0;
     const dy = event.dy ?? 0;
+    const note = deps.doc().cards.some((card) => card.id === id && Note.free(card));
     if (!held.moved && Math.abs(dx) + Math.abs(dy) < 4) {
       if (event.phase === "up") {
         held = null;
+        if (note) {
+          commit((now) => Note.change(now, id, { z: Note.top(now.cards) })); // a press brings it to the front
+        }
       }
       return;
     }
@@ -280,13 +315,22 @@ module.exports = function createView(deps, own = false) {
     const stepX = grid.cell + M.GAP;
     const stepY = M.ROW + M.GAP;
     const doc = deps.doc();
-    if (mode === "move") {
+    if (note && mode === "turn") {
+      const turn = Math.max(-Note.MAX_TURN, Math.min(Note.MAX_TURN, held.turn - dy * 0.12 + dx * 0.04));
+      held.angle = Math.abs(turn) < 0.8 ? 0 : Math.round(turn * 10) / 10;
+    } else if (note && mode === "move") {
+      // It hangs from the hand: it swings against the way it goes.
+      held.sway = Math.max(-7, Math.min(7, held.sway * 0.7 + (dx - held.x) * 0.22));
+      held.x = dx;
+      held.left = Math.max(0, Math.min(frame.width - held.w, held.ox + dx));
+      held.top = Math.max(0, held.oy + dy);
+    } else if (mode === "move") {
       held.left = held.ox + dx;
       held.top = held.oy + dy;
       const cell = [Math.round(held.left / stepX), Math.round(held.top / stepY)].join(":");
       if (cell !== held.cell) {
         held.cell = cell;
-        held.index = M.indexAt(cardsOf(doc, tab), id, held.left / stepX, held.top / stepY, grid.cols);
+        held.index = M.indexAt(laid(cardsOf(doc, tab)), id, held.left / stepX, held.top / stepY, grid.cols);
       }
     } else {
       held.w = Math.max(stepX - M.GAP, held.ow + dx);
@@ -299,8 +343,22 @@ module.exports = function createView(deps, own = false) {
       held = null;
       if (event.cancelled !== true) {
         commit((now) => {
+          if (note) {
+            const card = now.cards.find((item) => item.id === id);
+            if (card === undefined) {
+              return now;
+            }
+            if (last.mode === "turn") {
+              return Note.change(now, id, { turn: last.angle });
+            }
+            if (last.mode === "move") {
+              return Note.put(now, id, { left: last.left, top: last.top, width: last.w }, grid.cols, frame.width);
+            }
+            const w = last.spanW === M.span(card.w, grid.cols) ? card.w : M.unspan(last.spanW, grid.cols);
+            return Note.put(M.patch(now, id, { w, h: last.spanH, arranged: true }), id, { left: last.left, top: last.top, width: last.spanW * stepX - M.GAP }, grid.cols, frame.width);
+          }
           if (last.mode === "move") {
-            return last.index === null ? now : M.patch({ ...now, cards: M.place(now.cards, id, last.index, seen) }, id, { arranged: true });
+            return last.index === null ? now : M.patch({ ...now, cards: M.place(now.cards, id, last.index, onGrid) }, id, { arranged: true });
           }
           const card = now.cards.find((item) => item.id === id);
           // A width the user did not change on a narrow page is not rounded to what that page can show.
@@ -318,7 +376,7 @@ module.exports = function createView(deps, own = false) {
       return;
     }
     const who = deps.keeper(card);
-    const peers = cardsOf(doc, card.tab);
+    const peers = laid(cardsOf(doc, card.tab));
     const at = peers.indexOf(card);
     const versions = deps.versions(id);
     const picked = await deps.menu({
@@ -327,11 +385,18 @@ module.exports = function createView(deps, own = false) {
       items: [
         ...Object.entries(M.SIZES).map(([name, [w, h]]) => ({ id: "size:" + name, title: t("dashboard.size." + name), checked: card.w === w && card.h === h })),
         { kind: "separator" },
-        { id: "place", title: t("dashboard.place"), children: [
+        { id: "note", title: t("dashboard.note.style"), checked: Note.is(card) },
+        ...(!Note.is(card) ? [] : [{ id: "pin", title: t("dashboard.note.pinned"), checked: !Note.free(card) }]),
+        ...(!Note.is(card) || Note.fixed(card) ? [] : [
+          { id: "paper", title: t("dashboard.note.paper"), children: Object.keys(Note.PAPERS).map((name) => ({ id: "paper:" + name, title: t("dashboard.note.paper." + name), checked: Note.paper(card) === name })) },
+          ...(Note.free(card) ? [{ id: "turn", title: t("dashboard.note.straight"), checked: Note.turn(card) === 0 }] : []),
+        ]),
+        ...(card.type !== "image" ? [] : [{ id: "fit", title: t("dashboard.picture.whole"), checked: !cover(card) }]),
+        ...(Note.free(card) ? [] : [{ id: "place", title: t("dashboard.place"), children: [
           { id: "place:0", title: t("dashboard.place.first"), enabled: at > 0 },
           { id: "place:" + String(at - 1), title: t("dashboard.place.before"), enabled: at > 0 },
           { id: "place:" + String(at + 1), title: t("dashboard.place.after"), enabled: at < peers.length - 1 },
-        ] },
+        ] }]),
         { id: "tab", title: t("dashboard.moveTo"), children: [
           { id: "tab:", title: homeName(doc), checked: card.tab === "" },
           ...doc.tabs.map((item) => ({ id: "tab:" + item.id, title: item.name, checked: card.tab === item.id })),
@@ -357,7 +422,17 @@ module.exports = function createView(deps, own = false) {
     if (what === "size") {
       commit((now) => M.patch(now, id, { w: M.SIZES[value][0], h: M.SIZES[value][1], arranged: true }));
     } else if (what === "place") {
-      commit((now) => M.patch({ ...now, cards: M.place(now.cards, id, Number(value), seen) }, id, { arranged: true }));
+      commit((now) => M.patch({ ...now, cards: M.place(now.cards, id, Number(value), onGrid) }, id, { arranged: true }));
+    } else if (what === "note") {
+      commit((now) => (Note.is(card) ? Note.back(Note.free(card) ? pin(now, id) : now, [id]) : Note.change(now, id, {})));
+    } else if (what === "pin") {
+      commit((now) => (Note.free(card) ? pin(now, id) : loosen(now, id)));
+    } else if (what === "paper") {
+      commit((now) => Note.change(now, id, { paper: value }));
+    } else if (what === "turn") {
+      commit((now) => Note.change(now, id, { turn: Note.turn(card) === 0 ? 1.5 : 0 }));
+    } else if (what === "fit") {
+      commit((now) => M.byHand(now, id, "image", (data) => ({ ...data, fit: cover(card) ? "contain" : "cover" }), Date.now(), false));
     } else if (what === "tab") {
       commit((now) => M.patch(now, id, { tab: value, arranged: true }));
     } else if (what === "name") {
@@ -430,7 +505,14 @@ module.exports = function createView(deps, own = false) {
     const here = deps.project();
     const away = doc.tabs.filter((item) => !shown.includes(item) && item.project !== undefined && item.project.id !== here?.id);
     const only = now?.project ?? here;
+    const cards = cardsOf(doc, id);
     const picked = await deps.menu({ anchorKey: pre + "dash-tab-menu", items: [
+      { id: "new", title: t("dashboard.note.new") },
+      { id: "paste", title: t("dashboard.picture.paste") },
+      { id: "file", title: t("dashboard.picture.file") },
+      ...(cards.every(Note.is) ? [] : [{ id: "peel", title: t("dashboard.note.all") }]),
+      ...(cards.some(Note.is) ? [{ id: "back", title: t("dashboard.note.none") }] : []),
+      { kind: "separator" },
       { id: "rename", title: t("dashboard.renameTab"), icon: "edit" },
       ...(at > 0 ? [{ id: "move:-1", title: t("dashboard.tab.before") }] : []),
       ...(at >= 0 && at < shown.length - 1 ? [{ id: "move:1", title: t("dashboard.tab.after") }] : []),
@@ -440,7 +522,20 @@ module.exports = function createView(deps, own = false) {
       ...(gone.length === 0 ? [] : [{ id: "gone", title: t("dashboard.gone"), children: gone.map((item, i) => ({ id: "gone:" + String(i), title: item.card.title, detail: deps.when(item.at) + " · " + item.by })) }]),
       ...(id === "" ? [] : [{ id: "delete", title: t("dashboard.deleteTab"), icon: "trash", danger: true, detail: t("dashboard.deleteTab.detail") }]),
     ] });
-    if (picked === "rename") {
+    if (picked === "paste" || picked === "file") {
+      deps.addPicture(picked, tab);
+    } else if (picked === "new") {
+      commit((next) => {
+        const [written, card] = M.write(next, { type: "todo", title: t("dashboard.note.new"), w: 4, h: 5, tab: now?.name, data: { items: [] } }, { main: true, bots: [] }, Date.now());
+        const cols = M.columns(frame.width);
+        const wide = M.span(4, cols) * ((frame.width + M.GAP) / cols) - M.GAP;
+        return Note.put(written, card.id, { left: (frame.width - wide) / 2, top: 24, width: wide }, cols, frame.width);
+      });
+    } else if (picked === "peel") {
+      commit((next) => cards.reduce((made, card) => (Note.is(card) ? made : Note.change(made, card.id, {})), next));
+    } else if (picked === "back") {
+      commit((next) => Note.back(next, cards.map((card) => card.id)));
+    } else if (picked === "rename") {
       startNaming({ id }, now?.name ?? homeName(doc));
     } else if (picked === "delete") {
       tab = "";
@@ -611,7 +706,7 @@ module.exports = function createView(deps, own = false) {
     return minutes < 60 ? t("dashboard.age.m", { n: minutes }) : minutes < 1440 ? t("dashboard.age.h", { n: Math.floor(minutes / 60) }) : t("dashboard.age.d", { n: Math.floor(minutes / 1440) });
   }
 
-  function cardNode(view, card, width, height) {
+  function cardNode(view, card, width, height, sheet = null) {
     const id = card.id;
     const asking = deps.asking(card);
     const who = deps.keeper(card);
@@ -629,39 +724,51 @@ module.exports = function createView(deps, own = false) {
     const failed = !asking && deps.failed(card);
     const stale = M.stale(card, Date.now());
     const age = stale ? agoOf(Date.now() - card.updated) : "";
-    const version = [live, wants ? 1 : 0, wrong === null ? "" : wrong.text, card.approved === true ? card.update.every ?? 0 : "", card.updated, card.title, card.type, w, h, asking ? 1 : failed ? 2 : 0, age, card.how ?? "", deps.nameOf(card), who?.name ?? "", deps.look(), card.type === "betterui" ? deps.betterui.version(card) : card.type === "app" ? deps.apps.version(card) : ""].join("|");
-    return deps.memo(view, pre + "dash:" + id, version, () => {
+    const version = [live, wants ? 1 : 0, wrong === null ? "" : wrong.text, card.approved === true ? card.update.every ?? 0 : "", card.updated, card.title, card.type, w, h, asking ? 1 : failed ? 2 : 0, age, card.how ?? "", deps.nameOf(card), who?.name ?? "", deps.look(), sheet ?? "", Note.free(card) ? 1 : 0, card.type === "image" ? deps.pictures.version(card.data.file) + String(card.data.fit) : "", card.type === "betterui" ? deps.betterui.version(card) : card.type === "app" ? deps.apps.version(card) : ""].join("|");
+    return deps.memo(view, pre + "dash:" + id, version, () => Paper.ink(sheet !== null && sheet !== "theme", () => {
       const about = card.title + "\n" + t("dashboard.updated", { when: deps.when(card.updated), name: deps.nameOf(card) }) + (card.how ? "\n" + t("dashboard.source", { how: card.how }) : "") + (deps.code.ready(card) && card.update.every !== undefined ? "\n" + t("dashboard.code.every", { every: deps.every(card.update.every) }) : "");
       const move = (event) => drag(id, "move", event);
-      return ui.box({ key: "in", w: "full", h: "full", radius: 12, fill: deps.isDark() ? "surface-1" : "bg-base", border: "border-weak", clip: 12, hoverGroup: true }, [
-        ui.col({ key: "col", w: "full", h: "full", pad: PAD }, [
-          ui.row({ key: "head", w: "full", h: HEAD, pb: 8, gap: 7, align: "center" }, [
-            face(card),
-            ui.box({ key: "title", grow: 1, w: 0, minW: 0, cursor: "grab", onDrag: move, help: about }, [
-              ui.text(card.title, { key: "t", size: 13, weight: "semibold", color: "text-strong", noWrap: true, truncate: true }),
-            ]),
-            ui.box({ key: "grip", w: 18, h: 18, center: true, cursor: "grab", revealOnHover: true, onDrag: move, help: t("dashboard.drag") }, [ui.icon("grip", { key: "i", size: 14, color: "text-weaker" })]),
-            stale ? ui.text(age, { key: "age", size: 11, color: "status-warning", noWrap: true, shrink: false, help: t("dashboard.stale", { when: deps.when(card.updated) }) }) : null,
-            notice !== null && !strip ? ui.box({ key: "notice", w: 20, h: 20, center: true, shrink: false, radius: 5, hover: "surface-hover", role: "button", focusable: true, label: notice.label, help: notice.text + "\n" + notice.label, onPress: notice.press }, [ui.icon(notice.icon, { key: "i", size: 14, color: notice.color })]) : null,
+      const paper = sheet === "theme" ? null : sheet;
+      const stuck = sheet !== null && !Note.free(card); // pinned: nothing drags it
+      const skin = paper === null ? { radius: 12, fill: deps.isDark() ? "surface-1" : "bg-base", border: sheet === null ? "border-weak" : "border-base", clip: 12 } : { radius: 4, fill: Note.PAPERS[paper], clip: 4, onDrag: stuck ? undefined : move };
+      const photo = paper !== null && card.type === "image";
+      const tools = [
             tool(pre + "dash-menu:" + id, "outline-dots", t("dashboard.options"), () => menu(id), { menuTrigger: true, revealOnHover: true }),
             asking
               ? ui.box({ key: "asking", w: 20, h: 20, center: true, help: t("dashboard.asking") }, [ui.box({ key: "turn", w: 14, h: 14, loop: "spin:1.4" }, [ui.icon("refresh", { key: "i", size: 14, color: "accent" })])])
               : failed ? ui.box({ key: "failed", w: 20, h: 20, center: true, radius: 5, hover: "surface-hover", role: "button", focusable: true, label: t("dashboard.missed", { name: who?.name ?? "" }), help: t("dashboard.missed", { name: who?.name ?? "" }), onPress: () => deps.ask(id) }, [ui.icon("refresh", { key: "i", size: 14, color: "status-warning" })])
               : deps.code.ready(card) ? tool("ask", "refresh", t("dashboard.code.now"), () => deps.code.run(id), { revealOnHover: true })
               : who === null ? null : tool("ask", "refresh", t("dashboard.ask", { name: who.name }), () => deps.ask(id), { revealOnHover: true }),
+      ].filter((node) => node !== null);
+      const order = (nodes) => (photo ? [nodes[2], nodes[0]] : nodes); // the caption of a photo goes under it
+      return ui.box({ key: "in", w: "full", h: "full", hoverGroup: true, ...skin }, [
+        ui.col({ key: "col", w: "full", h: "full", pad: PAD, gap: photo ? 8 : undefined }, order([
+          ui.row({ key: "head", w: "full", h: HEAD, pb: 8, gap: 7, align: "center" }, [
+            face(card),
+            ui.box({ key: "title", grow: 1, w: 0, minW: 0, cursor: stuck ? undefined : "grab", onDrag: stuck ? undefined : move, help: about }, [
+              ui.text(card.title, { key: "t", size: 13, weight: "semibold", color: "text-strong", noWrap: true, truncate: true }),
+            ]),
+            paper !== null || stuck ? null : ui.box({ key: "grip", w: 18, h: 18, center: true, cursor: "grab", revealOnHover: true, onDrag: move, help: t("dashboard.drag") }, [ui.icon("grip", { key: "i", size: 14, color: "text-weaker" })]),
+            stale ? ui.text(age, { key: "age", size: 11, color: "status-warning", noWrap: true, shrink: false, help: t("dashboard.stale", { when: deps.when(card.updated) }) }) : null,
+            notice !== null && !strip ? ui.box({ key: "notice", w: 20, h: 20, center: true, shrink: false, radius: 5, hover: "surface-hover", role: "button", focusable: true, label: notice.label, help: notice.text + "\n" + notice.label, onPress: notice.press }, [ui.icon(notice.icon, { key: "i", size: 14, color: notice.color })]) : null,
+            ...tools,
+            sheet === null ? null : ui.box({ key: "pin", w: 24, h: 24, center: true, shrink: false, radius: 6, hover: "surface-hover", cursor: "pointer", role: "button", focusable: true, label: t(stuck ? "dashboard.note.unpin" : "dashboard.note.pin"), help: t(stuck ? "dashboard.note.unpin" : "dashboard.note.pin"), onPress: () => commit((now) => (stuck ? loosen(now, id) : pin(now, id))) }, [
+              ui.icon(stuck ? "pin-filled" : "pin", { key: "i", size: 18, color: stuck ? "accent" : "text-base" }),
+            ]),
           ].filter((node) => node !== null)),
           strip ? ui.row({ key: "notice", w, h: STRIP, gap: 8, align: "center" }, [
             ui.icon(notice.icon, { key: "i", size: 14, color: notice.color }),
             ui.text(notice.text, { key: "t", size: 12, color: "text-weak", grow: 1, w: 0, minW: 0, noWrap: true, truncate: true, help: notice.text }),
             ui.button({ key: "do", text: notice.label, size: "small", variant: "secondary", onPress: notice.press }),
           ]) : null,
-          ui.box({ key: "content", w, h, clip: true }, [BODY[card.type]?.(card, w, h) ?? ui.text(t("dashboard.unknown"), { key: "u", size: 12, color: "text-weak", wrap: true })]),
-        ].filter((node) => node !== null)),
+          ui.box({ key: "content", w, h: photo ? h - 4 : h, clip: true }, [BODY[card.type]?.(card, w, photo ? h - 4 : h) ?? ui.text(t("dashboard.unknown"), { key: "u", size: 12, color: "text-weak", wrap: true })]),
+        ].filter((node) => photo || node !== null))),
         ui.box({ key: "corner", pin: { right: 0, bottom: 0 }, w: 20, h: 20, cursor: "nwse-resize", revealOnHover: true, help: t("dashboard.resize"), onDrag: (event) => drag(id, "size", event) }, [
           ui.canvas({ key: "c", w: 20, h: 20, viewBox: [20, 20], shapes: [{ kind: "polyline", points: [[14, 8], [14, 14], [8, 14]], color: "text-weaker", width: 1.5, cap: "round", join: "round" }] }),
         ]),
-      ]);
-    });
+        sheet === null || stuck || Note.fixed(card) ? null : ui.box({ key: "turner", pin: { left: 0, bottom: 0 }, w: 22, h: 22, center: true, cursor: "grab", revealOnHover: true, help: t("dashboard.note.turn"), onDrag: (event) => drag(id, "turn", event) }, [ui.canvas({ key: "c", w: 22, h: 22, viewBox: [22, 22], shapes: TURN })]),
+      ].filter((node) => node !== null));
+    }));
   }
 
   function empty() {
@@ -709,9 +816,9 @@ module.exports = function createView(deps, own = false) {
       const cards = cardsOf(doc, tab);
       tick(cards);
       const moving = held !== null && held.moved ? held : null;
-      let shown = cards;
+      let shown = laid(cards);
       if (moving?.mode === "move" && moving.index !== null) {
-        shown = M.place(cards, moving.id, moving.index, seen);
+        shown = M.place(shown, moving.id, moving.index, seen);
       }
       const { at, rows } = M.pack(shown.map((card) => (moving?.mode === "size" && moving.id === card.id ? { ...card, w: moving.spanW === M.span(card.w, cols) ? card.w : M.unspan(moving.spanW, cols), h: moving.spanH } : card)), cols);
       for (const place of Object.values(at)) {
@@ -720,6 +827,8 @@ module.exports = function createView(deps, own = false) {
           width: place.w * (cell + M.GAP) - M.GAP, height: place.h * (M.ROW + M.GAP) - M.GAP,
         });
       }
+      const notes = cards.filter(Note.free).sort((a, b) => (a.note.z ?? 0) - (b.note.z ?? 0));
+      Object.assign(at, Note.places(notes, cols, cell, width));
       grid = { cols, cell, at };
       const nodes = [];
       const running = [];
@@ -730,12 +839,12 @@ module.exports = function createView(deps, own = false) {
       // Each free card is a web page of its own: past a few, only those around the screen run.
       const long = cards.length > WHOLE || cards.filter((card) => card.type === "app").length > PAGES;
       const near = (place, card) => (cards.length <= WHOLE && (!long || card.type !== "app")) || place.top < tall || (place.top + place.height > from - tall && place.top < from + tall * 2);
-      const ghost = moving === null ? undefined : at[moving.id];
+      const ghost = moving === null || notes.some((card) => card.id === moving.id) ? undefined : at[moving.id];
       if (ghost !== undefined) {
         nodes.push(ui.box({ key: "slot", pin: { left: ghost.left, top: ghost.top }, w: ghost.width, h: ghost.height, radius: 12, border: "accent", borderWidth: 1.5, opacity: 0.6, layout: true }));
       }
       // Always in the saved order: a card that changes place among its siblings in mid-drag would drop the pointer.
-      for (const card of cards) {
+      for (const card of laid(cards)) {
         const place = at[card.id];
         const mine = moving !== null && moving.id === card.id;
         if (!mine && !near(place, card)) {
@@ -750,10 +859,24 @@ module.exports = function createView(deps, own = false) {
         nodes.push(ui.box({
           key: "card:" + card.id, pin: { left: box.left, top: box.top }, w: box.width, h: box.height, radius: 12,
           layout: mine ? undefined : true, raise: mine ? true : undefined, shadow: mine ? "floating" : undefined, opacity: mine && moving.mode === "move" ? 0.92 : undefined,
-        }, [cardNode(view, card, place.width, place.height)]));
+        }, [cardNode(view, card, place.width, place.height, Note.is(card) ? Note.paper(card) : null)]));
+      }
+      for (const card of notes) {
+        const place = at[card.id];
+        const mine = moving !== null && moving.id === card.id;
+        const lift = mine && moving.mode === "move";
+        if (card.type === "app") {
+          running.push(card.id);
+          deps.apps.get(card);
+        }
+        nodes.push(ui.box({
+          key: "card:" + card.id, pin: { left: lift ? moving.left : place.left, top: lift ? moving.top : place.top }, w: mine ? moving.w : place.width, h: mine ? moving.h : place.height,
+          rotate: mine && moving.angle !== undefined ? moving.angle : Note.turn(card) * (lift ? 0.5 : 1) + (lift ? moving.sway : 0), origin: { x: 0.5, y: 0 },
+          scale: lift ? 1.02 : 1, bounce: 0.2, raise: lift ? true : undefined, radius: Note.paper(card) === "theme" ? 12 : 4, shadow: lift ? "overlay" : "floating",
+        }, [cardNode(view, card, place.width, place.height, Note.paper(card))]));
       }
       deps.apps.shown(own ? "own" : "all", running);
-      const bottom = Math.max(rows * (M.ROW + M.GAP), moving === null ? 0 : moving.top + moving.h);
+      const bottom = Math.max(rows * (M.ROW + M.GAP), ...notes.map((card) => at[card.id].top + at[card.id].height + 12), moving === null ? 0 : moving.top + moving.h);
       return ui.col({ key: "dashboard", w: "full", h: "full" }, [
         ui.box({ key: "bar", w: "full", px: PAGE, pt: 10, pb: 8 }, [ui.col({ key: "bars", w: "full", gap: 6 }, [props.bar ?? (own ? null : people(view, doc, width)), top(doc, width)].filter((node) => node !== null))]),
         ui.col({ key, w: "full", grow: 1, minH: 0, h: 0, scrollY: true, onScroll: !long ? undefined : (event) => {
@@ -762,7 +885,7 @@ module.exports = function createView(deps, own = false) {
             scrolled[key] = y;
             redraw();
           }
-        }, px: PAGE, pb: frame.full !== null || width > 980 ? COMPOSER : PAGE }, [
+        }, px: PAGE, pt: notes.length === 0 ? undefined : 6, pb: frame.full !== null || width > 980 ? COMPOSER : PAGE }, [
           cards.length === 0 ? empty() : ui.box({ key: "grid", w: width, h: bottom, shrink: false }, nodes),
         ]),
       ]);

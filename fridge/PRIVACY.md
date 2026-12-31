@@ -15,3 +15,7 @@ Fridge has no server of its own and sends nothing to its author.
 - **Keys** are kept in your system's keyring and sent only to the site they are for. If a site you allowed redirects a request, the app follows it.
 - **With the Bots plugin**, your boards are shown in its page. They stay in this plugin's store: Bots reads and changes them
   there while both are on, and never gets your keys. Bots tells Fridge only whether it is on and which chats are a bot's.
+
+## Pictures on cards
+
+A picture card keeps a smaller copy of the picture in the plugin's data folder on this computer. It is not sent anywhere. The copy is removed some time after its card is gone. The clipboard is read only when you choose to paste a picture.

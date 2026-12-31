@@ -43,12 +43,12 @@ one to write on them. You get a page of cards that is always one click away, ins
 
 The screenshots are the real plugin with sample data.
 
-### 21 kinds of card
+### 22 kinds of card
 
 ![A board with a donut, a ranking, a calendar of activity and a list of services](fridge/docs/images/web.png)
 
 Figures, charts, tables, rankings, funnels, activity maps, gauges, progress, status, timelines, calendars, countdowns, boards
-with columns, tasks, lists, text, notices, links and buttons. With the
+with columns, tasks, lists, text, notices, links, buttons and pictures. With the
 [BetterUI](https://github.com/anak1n-twelf/rune-betterui) plugin, its components too. The full list is in the
 [manual](fridge/README.md#the-cards).
 
@@ -60,6 +60,9 @@ Drag cards, resize them, rename them and sort them into boards. The boards are l
 arrow folds the list. The menu makes a board, brings every card up to date, opens the page full or hides the row.
 
 A board can be for one project only, and then it shows just there.
+
+**Notes.** Any card can take the look of a paper note, from its menu. With its pin in it stays put on the grid; take the pin out
+and leave it anywhere on the page.
 
 **What is yours is kept.** When a chat updates a card, what you ticked, moved or renamed stays. Earlier versions and removed
 cards can be brought back.

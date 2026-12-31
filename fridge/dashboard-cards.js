@@ -1,6 +1,6 @@
 // The dashboard's ready-made cards beyond numbers, charts, tables and text: gauges, states, plans, dates and buttons.
 // Each one is (card, w, h) => node, in exactly the room it is given. dashboard-view.js draws the rest of the card.
-const ui = require("@opencode/ui");
+const { ui } = require("./dashboard-paper");
 const M = require("./dashboard-model");
 const Charts = require("./dashboard-charts");
 const Wallclock = require("./wallclock");
