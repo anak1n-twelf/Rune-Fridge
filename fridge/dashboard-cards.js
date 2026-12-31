@@ -7,7 +7,7 @@ const Wallclock = require("./wallclock");
 
 const DAY = 86400000;
 
-/** @param {any} deps { t, isDark, edit(change), open(url), press(id, key, text), pressed(id, key), adding(id), startAdding(id), stopAdding(), addField(), lifted(id), lift(what), say(unit), date(ms), day(ms), change(item, key), nothing() } */
+/** @param {any} deps { t, isDark, edit(change), open(url), press(id, key, text), pressed(id, key), twice(what, one, two), writing(id, line), write(id, line, text), lineField(card), writeText(card), textField(card, w, h), ground(card), onPaper(), lifted(id), lift(what), say(unit), date(ms), day(ms), change(item, key), nothing() } */
 module.exports = function createCards(deps) {
   const { t } = deps;
   const hues = () => Charts.hues(deps.isDark());
@@ -27,6 +27,41 @@ module.exports = function createCards(deps) {
     }
     return Wallclock.instant(deps.date, at - new Date(at).getTimezoneOffset() * 60000) ?? at;
   };
+
+  // ---- lines the user changes: those of a list and of a to-do
+
+  const cross = (card, item, i) => deps.edit((doc) => M.byHand(doc, card.id, card.type, (data) => M.tick(data, i, item.text), Date.now(), false));
+  const circle = (item) => (item.done ? ui.icon("circle-check", { key: "mark", size: 16, color: "status-success" }) : ui.box({ key: "mark", w: 14, h: 14, m: 1, mt: 2, radius: 7, border: "text-weaker", shrink: false }));
+  const button = (key, icon, label, onPress) => ui.box({ key, w: 20, h: 20, center: true, shrink: false, radius: 5, hover: "surface-hover", cursor: "pointer", role: "button", focusable: true, label, help: label, onPress }, [ui.icon(icon, { key: "i", size: 14, color: "text-base" })]);
+  /** What shows over the content while the pointer is on it, so it takes no room from it. */
+  const over = (card, pin, items) => ui.row({ key: "over", pin, gap: 1, px: 1, radius: 6, fill: deps.ground(card), revealOnHover: true }, items);
+  const corner = (card, item) => over(card, { right: 0, bottom: 0 }, [item]);
+  const field = (card) => ui.box({ key: "new", w: "full", shrink: false }, [deps.lineField(card)]);
+  const adder = (card, label) => ui.row({ key: "add", w: "full", h: 26, gap: 8, px: 4, align: "center", radius: 6, shrink: false, hover: "surface-hover", role: "button", focusable: true, label, onPress: () => deps.write(card.id, null, "") }, [
+    ui.box({ key: "i", w: 16, center: true, shrink: false }, [words("+", "t", { color: "text-weak" })]), line(label, "t", { size: 12, color: "text-weak" }),
+  ]);
+
+  /** One line: its mark, its words, and over their end what can be done with it. */
+  function lineOf(card, item, i, row, mark, more) {
+    const key = "i" + String(i);
+    if (deps.writing(card.id, i)) {
+      return ui.box({ key, w: "full", py: 2, shrink: false }, [field(card)]);
+    }
+    return ui.box({ key, w: "full", shrink: false, hoverGroup: true }, [
+      ui.row({ key: "line", w: "full", gap: 8, py: 4, radius: 6, align: "start", ...row }, [
+        ...mark,
+        ui.col({ key: "text", grow: 1, w: 0, minW: 0, gap: 1 }, [
+          item.done ? ui.rich([{ text: item.text, strike: true }], { key: "t", size: 13, wrap: true, color: "text-weaker" }) : words(item.text, "t", { wrap: true, selectable: card.type === "list" ? true : undefined }),
+          ...(item.note ? [words(item.note, "n", { size: 12, wrap: true, color: item.done ? "text-weaker" : "text-weak" })] : []),
+        ]),
+      ]),
+      over(card, { right: 2, top: 3 }, [
+        ...more,
+        button("edit", "edit", t("dashboard.line.edit"), () => deps.write(card.id, i, item.text)),
+        button("drop", "xmark-small", t("dashboard.line.drop"), () => deps.edit((doc) => M.byHand(doc, card.id, card.type, (data) => M.dropLine(data, i, item.text), Date.now()))),
+      ]),
+    ]);
+  }
 
   return {
     gauge(card, w, h) {
@@ -208,26 +243,48 @@ module.exports = function createCards(deps) {
     todo(card, w, h) {
       const items = card.data.items;
       const done = items.filter((item) => item.done).length;
-      const tick = (index) => deps.edit((doc) => M.byHand(doc, card.id, "todo", (data) => M.tick(data, index, items[index].text), Date.now(), false));
-      const adding = deps.adding(card.id);
       return ui.col({ key: "body", w, h, gap: 8 }, [
         ui.row({ key: "bar", w: "full", gap: 8, align: "center" }, [
           ui.box({ key: "track", w: Math.max(10, w - 56), h: 5, radius: 3, fill: "surface-3" }, [ui.box({ key: "fill", w: Math.max(10, w - 56) * (items.length === 0 ? 0 : done / items.length), h: 5, radius: 3, fill: "status-success" })]),
           small(String(done) + "/" + String(items.length), "n"),
         ]),
-        adding ? ui.box({ key: "new", w: "full", shrink: false }, [deps.addField(card.id)])
-          : ui.row({ key: "add", w: "full", h: 26, gap: 8, px: 4, align: "center", radius: 6, shrink: false, hover: "surface-hover", role: "button", focusable: true, label: t("dashboard.todo.add"), onPress: () => deps.startAdding(card.id) }, [
-            ui.box({ key: "i", w: 16, center: true, shrink: false }, [words("+", "t", { color: "text-weak" })]), line(t("dashboard.todo.add"), "t", { size: 12, color: "text-weak" }),
-          ]),
-        ui.col({ key: "items", w, grow: 1, h: 0, gap: 2, scrollY: true }, items.length === 0 ? [deps.nothing()] : items.map((item, i) => ui.row({
-          key: "i" + String(i), w: "full", gap: 8, px: 4, py: 4, radius: 6, align: "start", shrink: false, hover: "surface-hover", role: "checkbox", label: (item.done ? "✓ " : "") + item.text, focusable: true, onPress: () => tick(i),
-        }, [
-          item.done ? ui.icon("circle-check", { key: "mark", size: 16, color: "status-success" }) : ui.box({ key: "mark", w: 14, h: 14, m: 1, mt: 2, radius: 7, border: "text-weaker", shrink: false }),
-          ui.col({ key: "text", grow: 1, w: 0, gap: 1 }, [
-            words(item.text, "t", { wrap: true, color: item.done ? "text-weaker" : "text-base" }),
-            ...(item.note ? [words(item.note, "n", { size: 12, wrap: true, color: "text-weak" })] : []),
-          ]),
-        ]))),
+        deps.writing(card.id, null) ? field(card) : adder(card, t("dashboard.todo.add")),
+        ui.col({ key: "items", w, grow: 1, h: 0, gap: 2, scrollY: true }, items.length === 0 ? [deps.nothing()] : items.map((item, i) => {
+          const tick = () => cross(card, item, i);
+          // The second press of a double click takes back the tick of the first.
+          const press = deps.twice(card.id + ":" + String(i), tick, () => {
+            tick();
+            deps.write(card.id, i, item.text);
+          });
+          return lineOf(card, item, i, { px: 4, hover: "surface-hover", role: "checkbox", label: (item.done ? "✓ " : "") + item.text, focusable: true, onPress: press }, [circle(item)], []);
+        })),
+      ]);
+    },
+
+    list(card, w, h) {
+      const { items, ordered } = card.data;
+      const marks = items.some((item) => item.done !== undefined);
+      const mark = (item, i) => (item.done !== undefined ? circle(item)
+        : ordered ? words(String(i + 1) + ".", "mark", { color: "text-weaker" }) : ui.box({ key: "mark", w: marks ? 16 : 5, h: 19, center: true }, [ui.box({ key: "dot", w: 5, h: 5, radius: 3, fill: "text-weaker" })]));
+      const writing = deps.writing(card.id, null);
+      return ui.box({ key: "body", w, h }, [
+        ui.col({ key: "all", w, h, gap: 4 }, [
+          items.length === 0 ? null : ui.col({ key: "items", w, grow: 1, h: 0, scrollY: true }, items.map((item, i) => lineOf(card, item, i, { onPress: deps.twice(card.id + ":" + String(i), null, () => deps.write(card.id, i, item.text)) }, [mark(item, i)], [
+            button("done", "check-small", t(item.done ? "dashboard.line.open" : "dashboard.line.done"), () => cross(card, item, i)),
+          ]))),
+          writing ? field(card) : items.length === 0 ? adder(card, t("dashboard.line.add")) : null,
+        ].filter((node) => node !== null)),
+        writing || items.length === 0 ? null : corner(card, button("add", "plus-small", t("dashboard.line.add"), () => deps.write(card.id, null, ""))),
+      ].filter((node) => node !== null));
+    },
+
+    text(card, w, h) {
+      if (deps.writing(card.id, "text")) {
+        return deps.textField(card, w, h);
+      }
+      return ui.box({ key: "body", w, h }, [
+        ui.box({ key: "words", w, h, scrollY: true, onPress: deps.twice(card.id, null, () => deps.writeText(card)) }, [card.data.markdown === "" ? deps.nothing() : ui.markdown({ key: "md", source: card.data.markdown, size: 13, w: "full", ...(deps.onPaper() ? { open: deps.open } : {}) })]),
+        corner(card, button("edit", "edit", t("dashboard.line.edit"), () => deps.writeText(card))),
       ]);
     },
 

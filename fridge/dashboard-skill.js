@@ -135,6 +135,22 @@ Send \`update\` with a card and its code runs without you, on the user's compute
 
 The history of number, gauge, stats, progress, ranking and funnel cards is kept by itself: a number without \`trend\` draws its own. Leave \`trend\` out unless you have older real values.
 
+## Notes
+
+Any card, of any type, can look like a paper note: add \`note\` beside its data. It is how the user gets "notes", "sticky notes", "floating notes" or "like a real fridge". Never program an \`app\` for that: these are real cards, so they can be moved, ticked and updated.
+
+- \`"note": true\`: paper, pinned on the grid like the other cards. \`{"loose": true}\`: the pin is out, so it floats a little turned and the user drags it anywhere. For a page that looks like a fridge, make every card loose.
+- \`paper\`: ${M.PAPERS.join(", ")} (theme: the colours of the other cards). Left out, each card gets one. Give one colour to each group. \`turn\`: -14 to 14 degrees, only if asked; each has its own.
+- You do not say where a loose note goes: it lies over its place on the grid until the user moves it. Notes read best small: w 3 or 4, one subject each. \`list\`, \`todo\`, \`text\`, \`number\` and \`image\` suit them.
+- Only when the user asks. When you update a card leave \`note\` out: it stays as the user has it.
+
+\`\`\`json
+{"cards": [
+  {"type": "list", "title": "Image: reapi", "tab": "Models", "w": 4, "h": 6, "note": {"loose": true, "paper": "yellow"}, "data": {"items": ["midjourney-v9", "gpt-image-2.4"]}},
+  {"type": "list", "title": "Video: reapi", "tab": "Models", "w": 4, "h": 6, "note": {"loose": true, "paper": "blue"}, "data": {"items": ["kling-3-0", "seedance-2-6"]}}
+]}
+\`\`\`
+
 ## Layout
 
 Twelve columns. A height unit is about 50 points: numbers 3, buttons and callouts 3, charts 6, lists and tables 6 to 8, calendars 8.
@@ -174,7 +190,7 @@ Change the subject, keep the shape. (type w×h)
 
 - When you are asked to update a card, read it with \`${W.read}({id})\`, follow its \`how\`, and send only \`id\` and \`data\` or \`edit\`. Several cards go in one write.
 - If a source fails, leave the card as it was and tell the user. Never fill the gap with old or guessed figures.
-- The user ticks and adds tasks in a \`todo\` (theirs say \`by: "user"\`), and moves cards on a \`board\`. Read the card before you rewrite it, and prefer \`edit\`.
+- The user ticks, adds, rewords and deletes the lines of a \`todo\` or a \`list\` (those they add say \`by: "user"\`), rewrites a \`text\`, and moves cards on a \`board\`. Read the card before you rewrite it, and prefer \`edit\`.
 - If the figures always come out the same way (a file, a command, a public address, an account with a key), write the code that gets them (see Cards that update themselves). It is free and exact.
 - When it takes judgement (a summary, ideas, what is important), ${W.routine}
 - Remove your own cards when they stop being useful, and say so.

@@ -14,6 +14,7 @@ D.MIN = { w: 2, h: 2 };
 D.MAX_H = 24;
 D.MAX_CARDS = 1000; // the document is one store value, rewritten on every change
 const MAX_TEXT = 8000;
+D.MAX_TEXT = MAX_TEXT;
 const MAX_PROGRAM = 20000;
 const MAX_PAGE = 200000; // a free card's html, and its values
 D.MAX_SAVED = 100000;
@@ -30,7 +31,7 @@ D.FORMATS = {
   stats: "{items: [1-6 of the number format, each with label]}",
   chart: "{kind: bar|column|line|area|donut, labels, series: [{name, values}], unit?, stacked? (column)}; bar is horizontal; one unit per chart",
   table: "{columns: [names], rows: [[cells]]}",
-  list: "{items: [{text, note?, done?}], ordered?}",
+  list: "{items: [{text, note?, done?}], ordered?}; the user may cross off, change, add and remove lines",
   text: "{markdown}",
   progress: "{items: [{label, value, max?, unit?}]}",
   gauge: "{value, min?, max?, warn?, bad?, label?, unit?}; bad below warn means low is bad",
@@ -235,6 +236,9 @@ function day(value, path) {
   return value;
 }
 
+/** The line with these words before the change. Of two equal ones, each keeps its own. */
+const before = (old, i, words) => (old?.items?.[i]?.text === words ? old.items[i] : old?.items?.find((line) => line.text === words));
+
 const DATA = {
   number: (data) => figure(data, "data"),
 
@@ -296,16 +300,16 @@ const DATA = {
     return { columns, rows };
   },
 
-  list(data) {
+  list(data, old) {
     only(data, "data", ["items", "ordered"]);
     return given({
-      items: list(data.items, "data.items", 0, 100).map((item, i) => {
+      items: list(data.items, "data.items", 0, 500).map((sent, i) => {
         const path = "data.items[" + String(i) + "]";
-        if (typeof item === "string") {
-          return { text: text(item, path, 300) };
-        }
-        only(item, path, ["text", "note", "done"]);
-        return given({ text: text(item.text, path + ".text", 300), note: text(item.note, path + ".note", 200, true), done: typeof item.done === "boolean" ? item.done : undefined });
+        const item = typeof sent === "string" ? { text: sent } : sent;
+        only(item, path, ["text", "note", "done", "by"]);
+        const words = text(item.text, path + ".text", 300);
+        const was = before(old, i, words); // what the user crossed off stays so
+        return given({ text: words, note: text(item.note, path + ".note", 200, true), done: typeof item.done === "boolean" ? item.done : was?.done, by: was?.by });
       }),
       ordered: data.ordered === true ? true : undefined,
     });
@@ -399,8 +403,7 @@ const DATA = {
     only(item, path, ["text", "note", "done", "by"]);
     const words = text(item.text, path + ".text", 300);
     // The user ticks these. A bot that rewrites the list without saying done does not untick them.
-    // Of two equal lines, each keeps its own.
-    const was = old?.items?.[i]?.text === words ? old.items[i] : old?.items?.find((line) => line.text === words);
+    const was = before(old, i, words);
     const done = typeof item.done === "boolean" ? item.done : was?.done;
     return given({ text: words, note: text(item.note, path + ".note", 200, true), done: done === true ? true : undefined, by: was?.by });
   }, 0),
@@ -491,7 +494,25 @@ const DATA = {
 // Keys and tokens by their known shapes. A dashboard is the first thing on screen in a shared one.
 const SECRET = /\b(sk-[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|xox[abprs]-[A-Za-z0-9-]{10,}|AKIA[A-Z0-9]{16}|AIza[A-Za-z0-9_-]{35})/;
 
-const FIELDS = ["id", "type", "title", "tab", "w", "h", "position", "how", "fresh", "data", "edit", "update"];
+const FIELDS = ["id", "type", "title", "tab", "w", "h", "position", "how", "fresh", "data", "edit", "update", "note"];
+D.PAPERS = ["yellow", "pink", "blue", "green", "orange", "white", "theme"];
+
+/** The look of a paper note, as a bot asks for it. Where the user left it stays. */
+function noted(value, old) {
+  if (value === false || value === null) {
+    return undefined;
+  }
+  if (value === true) {
+    return old ?? {};
+  }
+  only(isObject(value) ? value : bad("note", "must be true, false or {paper?, loose?, turn?}."), "note", ["paper", "loose", "turn"]);
+  return given({
+    ...old,
+    paper: value.paper === undefined ? old?.paper : oneOf(value.paper, "note.paper", D.PAPERS),
+    free: value.loose === undefined ? old?.free : value.loose === true || undefined,
+    turn: value.turn === undefined ? old?.turn : clamp(number(value.turn, "note.turn"), -14, 14),
+  });
+}
 
 /** "30m", "6h" or "1d" in minutes. An empty text takes it away. */
 function freshness(value, path = "fresh") {
@@ -840,7 +861,7 @@ D.write = (doc, sent, caller, now) => {
     // The user's: what the page keeps, and the hosts it may read from.
     saved: type === "app" && old?.type === type ? old.saved : undefined,
     allowed: type === "app" && old?.type === type ? old.allowed : undefined,
-    note: old?.note, // where the user left it, if they peeled it off the grid
+    note: args.note === undefined ? old?.note : noted(args.note, old?.note),
     created: old?.created ?? now,
     updated: args.data === undefined && old !== undefined ? old.updated : now,
   });
@@ -881,13 +902,30 @@ D.byHand = (doc, id, type, change, now, mark = true) => {
   return data === card.data ? doc : D.patch(doc, id, mark ? { data, touched: now } : { data });
 };
 
+const lineAt = (data, index, words) => (data.items[index]?.text === words ? index : data.items.findIndex((item) => item.text === words));
+
 /** Ticks or unticks a line. The list may have changed under the pointer: it is found by its words, then by its place. */
 D.tick = (data, index, words) => {
-  const at = data.items[index]?.text === words ? index : data.items.findIndex((item) => item.text === words);
-  return at < 0 ? data : { ...data, items: data.items.map((item, i) => (i === at ? given({ ...item, done: item.done ? undefined : true }) : item)) };
+  const at = lineAt(data, index, words);
+  // A list whose lines all have a circle keeps it.
+  const open = data.items.some((item, i) => i !== at && item.done === false) ? false : undefined;
+  return at < 0 ? data : { ...data, items: data.items.map((item, i) => (i === at ? given({ ...item, done: item.done ? open : true }) : item)) };
 };
 
-D.addTodo = (data, words) => {
+/** Other words for a line, with its note and its tick. */
+D.reword = (data, index, was, words) => {
+  const at = lineAt(data, index, was);
+  const line = String(words).trim().slice(0, 300);
+  return at < 0 || line === "" || line === was ? data : { ...data, items: data.items.map((item, i) => (i === at ? { ...item, text: line } : item)) };
+};
+
+D.dropLine = (data, index, words) => {
+  const at = lineAt(data, index, words);
+  return at < 0 ? data : { ...data, items: data.items.filter((_, i) => i !== at) };
+};
+
+/** A line at the end of a list or a to-do. */
+D.addLine = (data, words) => {
   const line = String(words).trim().slice(0, 300);
   return line === "" ? data : { ...data, items: [...data.items, { text: line, by: "user" }] };
 };

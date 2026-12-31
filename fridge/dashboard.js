@@ -10,6 +10,10 @@ const createApps = require("./dashboard-apps");
 const createCode = require("./dashboard-code");
 const createDialogs = require("./dashboard-dialogs");
 const Pictures = require("./dashboard-pictures");
+const Note = require("./dashboard-note");
+
+/** A programmed page that seems to be drawing paper notes. */
+const NOTES = /fridge|nevera|refrigerador|frigor|sticky|post-?it|magnet|im[aá]n(es)?\b|notas\b/i;
 
 const PANEL = "dashboard";
 const CARDS = "betterui.cards"; // the contract BetterUI provides (gptui/cards.js)
@@ -667,6 +671,19 @@ module.exports = function createDashboard(host) {
    * Who is calling. A subagent a bot started works for that bot, so its parents are followed; a routine runs in a session
    * of its own with the bot's agent. The session on screen (`targetSessionId`) proves nothing and is not used.
    */
+  /**
+   * Where a bot's new card goes when it does not say: null, the first page, unless the user gave that one a name and it
+   * holds only cards of others. Then, the page of the bot's latest card, or one called as the bot.
+   */
+  function ownPage(now, me) {
+    const first = now.cards.filter((card) => card.tab === "");
+    if (me.bot === undefined || now.home === undefined || first.length === 0 || first.some((card) => card.owner?.bot === me.bot)) {
+      return null;
+    }
+    const last = now.cards.filter((card) => card.owner?.bot === me.bot).sort((a, b) => b.updated - a.updated)[0];
+    return now.tabs.find((item) => item.id === last?.tab)?.name ?? me.name;
+  }
+
   async function caller(context) {
     if (host.mode() === "off") {
       throw new Error(W.off);
@@ -756,7 +773,11 @@ module.exports = function createDashboard(host) {
       }, additionalProperties: false },
       async call(args, context) {
         const me = await caller(context);
+        const other = host.elsewhere?.(me);
         if (args?.guide === true) {
+          if (typeof other === "string" && me.bot === undefined) {
+            throw new Error(other);
+          }
           return lesson.body;
         }
         const now = doc();
@@ -766,7 +787,7 @@ module.exports = function createDashboard(host) {
             throw new Error('No card "' + String(args.id) + '". Cards: ' + (now.cards.map((item) => item.id).join(", ") || "none") + ".");
           }
           reads.set(reader(me) + ":" + card.id, Date.now());
-          return JSON.stringify({ ...card, updated: new Date(card.updated).toISOString(), created: undefined, touched: undefined, note: undefined, approved: undefined, refused: undefined,
+          return JSON.stringify({ ...card, updated: new Date(card.updated).toISOString(), created: undefined, touched: undefined, note: Note.say(card), approved: undefined, refused: undefined,
             update: card.update === undefined ? undefined : { ...card.update, every: card.update.every === undefined ? undefined : String(card.update.every) + "m", state: code.say(card) },
             history: historyAll()[card.id], format: M.FORMATS[card.type], fresh: card.fresh === undefined ? undefined : String(card.fresh) + "m", stale: M.stale(card, Date.now()) || undefined, errors: card.type === "app" ? apps.errors(card.id) : undefined });
         }
@@ -781,11 +802,12 @@ module.exports = function createDashboard(host) {
           throw new Error("No such card type: " + [].concat(sentJson(args.formats)).join(", ") + ". Types: " + M.TYPES.filter((name) => name !== "betterui" || me.betterui).join(", ") + ".");
         }
         return JSON.stringify({
+          read: typeof other === "string" && me.bot === undefined ? other : undefined,
           tabs: [now.home ?? "", ...now.tabs.map((tab) => tab.name)],
           projects: now.tabs.some((tab) => tab.project !== undefined) ? Object.fromEntries(now.tabs.filter((tab) => tab.project !== undefined).map((tab) => [tab.name, tab.project.name])) : undefined,
           cards: now.cards.filter((card) => (args?.mine !== true || M.may(card, me)) && (wanted === null || nameOf(card.tab).toLowerCase() === wanted || card.tab === wanted)).map((card) => ({
             id: card.id, type: card.type, title: card.title, tab: nameOf(card.tab) || undefined, w: card.w, h: card.h,
-            owner: ownerName(card), yours: M.may(card, me) || undefined, updated: new Date(card.updated).toISOString().slice(0, 16) + "Z", stale: M.stale(card, Date.now()) || undefined,
+            owner: ownerName(card), yours: M.may(card, me) || undefined, updated: new Date(card.updated).toISOString().slice(0, 16) + "Z", stale: M.stale(card, Date.now()) || undefined, note: Note.is(card) || undefined,
             update: card.update === undefined ? undefined : code.say(card),
           })),
           types: M.TYPES.filter((name) => name !== "betterui" || me.betterui).join(", "),
@@ -817,6 +839,7 @@ module.exports = function createDashboard(host) {
             how: { type: "string", description: "Where the data comes from: command, file or address, and filter." },
             fresh: { type: "string", description: 'How old the data may get before it misleads: "30m", "6h", "1d". Older, the card says so.' }, tab: { type: "string", description: W.named },
             w: { type: "integer" }, h: { type: "integer" }, position: { type: "integer", description: "1 is first in its tab." },
+            note: { description: "The look of a paper note, on a card of any type: true, or {paper: " + M.PAPERS.join("|") + ", loose: true (floats over the page, a little turned, and the user moves it anywhere; otherwise pinned on the grid), turn: degrees}. false takes it away. Only when the user asks for notes, sticky notes or a real fridge." },
           } } },
           remove: { type: "array", items: { type: "string" }, description: "Card ids." },
         },
@@ -885,7 +908,11 @@ module.exports = function createDashboard(host) {
             if (lost.has(raw)) {
               throw new M.Bad(lost.get(raw));
             }
-            const [after, card, notes] = M.write(next, sent, me, Date.now());
+            const own = was !== undefined || !sent || sent.tab !== undefined ? null : ownPage(next, me);
+            const [after, card, notes] = M.write(next, own === null ? sent : { ...sent, tab: own }, me, Date.now());
+            if (own !== null) {
+              notes.push('on the page "' + own + '"');
+            }
             const broken = card.type === "betterui" ? provider()?.check(card.data.program) : undefined;
             if (typeof broken === "string" && broken !== "") {
               throw new M.Bad("data.program: " + broken);
@@ -906,6 +933,10 @@ module.exports = function createDashboard(host) {
               if (card.approved !== true) {
                 notes.push("its code does not run until the user presses Review on the card and allows it: tell them");
               }
+            }
+            if (was === undefined && card.type === "app" && card.note === undefined && NOTES.test(card.title + " " + card.data.html)) {
+              // A chat that read the skill long ago, or never, programs what the cards already do.
+              notes.push("this is a page of code, not notes. If the user asked for notes or a fridge, remove it and send ordinary cards (list, todo, text…), one per subject, each with note: {loose: true, paper: \"yellow\"}: they can move those");
             }
             done.push("saved " + card.id + (notes.length > 0 ? " (" + notes.join("; ") + ")" : ""));
           } catch (error) {

@@ -160,7 +160,7 @@ test("edit works on every kind that says so, and its result is checked as data i
 
 test("what the user did inside a card is not undone by a bot that has not seen it", () => {
   let doc = make("todo", { items: ["Pay"] });
-  doc = D.byHand(doc, "t", "todo", (data) => D.addTodo(data, "Buy milk"), 50);
+  doc = D.byHand(doc, "t", "todo", (data) => D.addLine(data, "Buy milk"), 50);
   refused(() => D.write(doc, { id: "t", data: { items: ["Pay"] } }, { ...NYX, readAt: () => 40 }, 60), /user changed this card/);
   assert.deepEqual(change(doc, { add: ["Rest"] }).items.map((i) => [i.text, i.by]), [["Pay", undefined], ["Buy milk", "user"], ["Rest", undefined]]);
   assert.equal(D.write(doc, { id: "t", data: { items: ["Pay", "Buy milk"] } }, { ...NYX, readAt: () => 55 }, 60)[1].data.items[1].by, "user");
