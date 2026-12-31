@@ -1,0 +1,6 @@
+*.log
+Thumbs.db
+.DS_Store
+fridge-*.zip
+.fbans/
+node_modules/

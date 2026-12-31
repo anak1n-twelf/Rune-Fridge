@@ -1,0 +1,36 @@
+#:schema ../plugin.schema.json
+id = "fridge"
+name = "Fridge"
+version = "0.1.0"
+contract = "1.22"
+description = "Boards of cards you see at a glance. Any chat fills them; you arrange them."
+authors = ["anak1n-twelf"]
+license = "MIT"
+os = ["windows", "linux", "macos"]
+# server-write: a press on a card writes to its chat. embeds: cards that are a page of their own. process, network and
+# secrets: cards that update themselves, each only after the user reads its code and allows it.
+capabilities = ["server-write", "embeds", "process", "network", "secrets"]
+
+# The boards and their cards.
+[[stores]]
+name = "dashboard"
+
+# Earlier versions of the cards the chats changed or removed.
+[[stores]]
+name = "dashboardPast"
+
+# The figures each card has had.
+[[stores]]
+name = "dashboardHistory"
+
+# A saved document that could not be read, put aside before writing.
+[[stores]]
+name = "dashboardLost"
+
+# Declared by the shared files; empty here, because Fridge installs no skill.
+[[stores]]
+name = "dashboardSkill"
+
+# sidebar: boards, row or off.
+[[stores]]
+name = "prefs"

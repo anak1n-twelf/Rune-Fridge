@@ -1,0 +1,26 @@
+{
+  "name": "rune-fridge",
+  "version": "0.1.0",
+  "description": "Boards of cards for OpenCode Desktop: tell any chat to put something on your fridge and see it at a glance.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/anak1n-twelf/Rune-Fridge.git"
+  },
+  "exports": {
+    "./gui-experimental": "./fridge/plugin.toml"
+  },
+  "files": [
+    "fridge/plugin.toml",
+    "fridge/*.js",
+    "fridge/locales",
+    "fridge/icons",
+    "fridge/LICENSE",
+    "fridge/PRIVACY.md",
+    "fridge/CHANGELOG.md",
+    "fridge/README.md",
+    "fridge/README.es.md",
+    "README.md",
+    "LICENSE"
+  ]
+}
