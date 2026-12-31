@@ -46,6 +46,7 @@ You never have to name a type: say what you want to see and the chat picks one. 
 | `list` | Short points or news you only read |
 | `text` | An explanation or a summary |
 | `callout` | The one thing to know today: a warning, an insight, a quote |
+| `image` | A picture or a screenshot. The card keeps a copy |
 | `links` | Places you go to often |
 | `buttons` | Requests you repeat to the chat |
 | `app` | Anything else: the chat programs a small page |

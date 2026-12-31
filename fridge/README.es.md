@@ -47,6 +47,7 @@ No hace falta que nombres ningún tipo: di qué quieres ver y el chat elige. Est
 | `list` | Puntos cortos o noticias que solo lees |
 | `text` | Una explicación o un resumen |
 | `callout` | Lo único que hay que saber hoy |
+| `image` | Una foto o una captura. La tarjeta guarda una copia |
 | `links` | Sitios a los que vas a menudo |
 | `buttons` | Peticiones que repites al chat |
 | `app` | Cualquier otra cosa: el chat programa una página pequeña |
