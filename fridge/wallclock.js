@@ -22,7 +22,13 @@ function offsetAt(format, at) {
   const days = (text.slice(0, time.index).match(/\d+/g) ?? []).map(Number);
   // The same hour is found a day away too: the day in the text tells which one it is (UTC-12 to UTC+14).
   const fits = [ahead, ahead - 1440, ahead + 1440].filter((minutes) => minutes >= -720 && minutes <= 840);
-  return fits.find((minutes) => days.includes(new Date(at + minutes * 60000).getUTCDate())) ?? fits[0];
+  // In "1/2" both numbers could be the day: the one whose other number is its month goes first.
+  const says = (minutes, whole) => {
+    const date = new Date(at + minutes * 60000);
+    const day = days.indexOf(date.getUTCDate());
+    return day >= 0 && (!whole || days.some((number, i) => i !== day && number === date.getUTCMonth() + 1));
+  };
+  return fits.find((minutes) => says(minutes, true)) ?? fits.find((minutes) => says(minutes, false)) ?? fits[0];
 }
 
 /** The instant of a wall-clock time written as if it were UTC, or undefined. */

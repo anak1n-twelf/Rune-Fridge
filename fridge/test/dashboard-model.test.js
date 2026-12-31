@@ -206,6 +206,29 @@ test("what a broken or odd card could do: hang the page, run for ever, lose its 
   assert.equal(D.keepPast([], [{ at: 1, card: { id: "constructor" } }]).length, 1);
 });
 
+test("the time zone is read from dates in numbers too, at any hour of the year", () => {
+  const { offsetAt } = require("../wallclock");
+  const styles = {
+    "1/2/2027, 0:00": (d) => (d.getUTCMonth() + 1) + "/" + d.getUTCDate() + "/" + d.getUTCFullYear(),
+    "2/1/2027, 0:00": (d) => d.getUTCDate() + "/" + (d.getUTCMonth() + 1) + "/" + d.getUTCFullYear(),
+    "Jan 2, 0:00": (d) => d.toUTCString().slice(8, 11) + " " + d.getUTCDate(),
+  };
+  for (const zone of [-720, -300, 0, 330, 600, 660, 780, 840]) {
+    for (const [name, date] of Object.entries(styles)) {
+      const format = (at) => {
+        const d = new Date(at + zone * 60000);
+        return date(d) + ", " + d.getUTCHours() + ":" + String(d.getUTCMinutes()).padStart(2, "0");
+      };
+      for (let at = Date.UTC(2027, 0, 1); at < Date.UTC(2028, 0, 1); at += 3600000 * 5) {
+        // Twelve hours behind and twelve ahead are the same text some days: only what is sure is asked.
+        if (Math.abs(zone) < 720 || zone > 720) {
+          assert.equal(offsetAt(format, at), zone, name + " " + new Date(at).toISOString());
+        }
+      }
+    }
+  }
+});
+
 test("a version put back is the user's, and is not a new figure", () => {
   const [doc, card] = put(D.empty(), { type: "number", title: "X", data: { value: 1 } });
   const later = D.patch(doc, card.id, { data: { value: 2 }, updated: card.updated + 1000 });
