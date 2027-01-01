@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.0 - 2027-01-01
+
+- With the Bots plugin (0.24.0 or later), your boards are the tabs of **General**, and each bot has a Fridge of its own beside it.
+- One board alone is not drawn as a tab.
+
 ## 0.1.0 - 2026-12-31
 
 First version: the boards of the Bots plugin, on their own, for any chat.

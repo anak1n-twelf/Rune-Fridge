@@ -84,10 +84,10 @@ your accounts or the rest of the app, and without internet until you allow the s
 
 ### Better with bots
 
-![The same page with the Bots plugin: Mine, All bots and one page for each bot](fridge/docs/images/bots.png)
+![The same page with the Bots plugin: General with your boards, and a Fridge for each bot](fridge/docs/images/bots.png)
 
-With the [Bots](https://github.com/anak1n-twelf/rune-bots) plugin there is still one Fridge: **Mine** has your boards, and
-each bot has its page beside them. It needs a version of Bots with Fridge in it; with an older one, the two simply do not join.
+With the [Bots](https://github.com/anak1n-twelf/rune-bots) plugin each bot has a Fridge of its own, with its own tabs,
+and **General** has your boards. It needs Bots 0.24.0 or later for that.
 
 ## Install
 

@@ -54,8 +54,8 @@ You never have to name a type: say what you want to see and the chat picks one. 
 ## With the Bots plugin
 
 [Bots](https://github.com/anak1n-twelf/rune-bots) has these same boards built in, one page for each bot, from the version after
-0.22.0. You need only one of the two. With both there is still one Fridge, under your bots: **Mine** has your boards, and each bot has its own page beside
-them. Each plugin keeps its own cards, so nothing is lost when you remove either.
+0.22.0. You need only one of the two. With both there is still one Fridge, under your bots: **General** has your boards, and each bot has its own Fridge
+beside it. Each plugin keeps its own cards, so nothing is lost when you remove either.
 
 ## Good to know
 

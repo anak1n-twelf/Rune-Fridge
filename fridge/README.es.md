@@ -55,8 +55,8 @@ No hace falta que nombres ningún tipo: di qué quieres ver y el chat elige. Est
 ## Con el plugin Bots
 
 [Bots](https://github.com/anak1n-twelf/rune-bots) trae estos mismos tableros, con una página para cada bot, desde la versión
-siguiente a la 0.22.0. Solo necesitas uno de los dos. Con ambos sigue habiendo un solo Fridge, debajo de tus bots: en **Míos** están tus tableros, y al lado la página de
-cada bot. Cada plugin guarda sus propias tarjetas, así que no se pierde nada al quitar cualquiera.
+siguiente a la 0.22.0. Solo necesitas uno de los dos. Con ambos sigue habiendo un solo Fridge, debajo de tus bots: en **General** están tus tableros, y al lado
+la Fridge de cada bot. Cada plugin guarda sus propias tarjetas, así que no se pierde nada al quitar cualquiera.
 
 ## Conviene saber
 
