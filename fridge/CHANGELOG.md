@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.1 - 2027-01-01
+
+- **Fixed:** Fridge could fail to start on slower computers ("The program ran longer than 250ms without awaiting").
+- Starts about 20 times faster (from 239 to 12 ms here): the guide for the chats is written when one asks for it.
+
 ## 0.2.0 - 2027-01-01
 
 - With the Bots plugin (0.24.0 or later), your boards are the tabs of **General**, and each bot has a Fridge of its own beside it.

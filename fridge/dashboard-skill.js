@@ -199,12 +199,19 @@ Change the subject, keep the shape. (type w×h)
 `;
 
 const text = "---\nname: " + NAME + "\ndescription: " + JSON.stringify(DESCRIPTION) + "\n---\n\n# " + W.title + "\n" + BODY;
+// Only a change key for the skill. charCodeAt on a long string costs more with every call in Psychoscript,
+// so this splits once and hashes single-character strings instead.
+const chars = text.split("");
 let sum = 7;
-for (let i = 0; i < text.length; i += 1) {
-  sum = (sum * 31 + text.charCodeAt(i)) % 4294967291;
+for (let i = 0; i < chars.length; i += 1) {
+  sum = (sum * 31 + chars[i].charCodeAt(0)) % 4294967291;
 }
 
 return { NAME, text, body: BODY, version: String(text.length) + "-" + String(sum) };
 };
 
-Object.assign(exports, exports.make(WORDS));
+// Bots' own guide, written when something first reads it: most starts need only its version, and Fridge nothing.
+let own = null;
+for (const key of ["NAME", "text", "body", "version"]) {
+  Object.defineProperty(exports, key, { enumerable: true, get: () => (own ??= exports.make(WORDS))[key] });
+}

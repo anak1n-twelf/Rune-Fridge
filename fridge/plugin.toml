@@ -1,7 +1,7 @@
 #:schema ../plugin.schema.json
 id = "fridge"
 name = "Fridge"
-version = "0.2.0"
+version = "0.2.1"
 contract = "1.22"
 description = "Boards of cards you see at a glance. Any chat fills them; you arrange them."
 authors = ["anak1n-twelf"]
